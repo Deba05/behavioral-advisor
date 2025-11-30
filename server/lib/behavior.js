@@ -27,16 +27,47 @@ function engineerFeatures(txns, income){
   return { overspendRatio, txnVolatility, meanInvestGapDays, equityBias, dipBuying };
 }
 
-function scoreBehavior(f){
-  const impulsivity = Math.min(100, Math.round(40*f.overspendRatio + 0.3*f.txnVolatility + Math.max(0,(20 - f.meanInvestGapDays))));
-  const discipline = Math.max(0, Math.min(100, 100 - impulsivity - Math.round(10*Math.max(0,(f.overspendRatio-0.6)*10))));
-  const riskDrift = Math.round(100*(f.equityBias - 0.6));
+function scoreBehavior(f) {
+  // Cap volatility into a reasonable range before using it
+  const cappedVolatility = Math.min(f.txnVolatility, 50); // anything above 50 treated as 50
+
+  const impulsivity = Math.min(
+    100,
+    Math.round(
+      25 * f.overspendRatio +
+        0.5 * cappedVolatility +              // MUCH smaller weight than before
+        Math.max(0, 15 - f.meanInvestGapDays) // shorter gaps -> more impulsive
+    )
+  );
+
+  const discipline = Math.max(
+    0,
+    Math.min(
+      100,
+      90 - Math.round(0.6 * impulsivity) +   // base from 90, subtract part of impulsivity
+        (10 * Math.max(0, f.meanInvestGapDays - 7)) / 7 // longer gaps slightly reduce impulsivity effect
+    )
+  );
+
+  const riskDrift = Math.round(100 * (f.equityBias - 0.6));
+
   const tags = [
     impulsivity > 60 ? "Impulsive" : undefined,
     discipline > 65 ? "Disciplined" : undefined,
-    Math.abs(riskDrift) > 10 ? "Risk Drift" : undefined
+    Math.abs(riskDrift) > 10 ? "Risk Drift" : undefined,
   ].filter(Boolean);
+
+  console.log("scoreBehavior features:", f);
+  console.log("scoreBehavior result:", { impulsivity, discipline, riskDrift, tags });
+
   return { impulsivity, discipline, riskDrift, tags };
 }
 
+
+
+
+
+
 module.exports = { engineerFeatures, scoreBehavior };
+
+
